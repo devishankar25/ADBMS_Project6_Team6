@@ -1,0 +1,6 @@
+cluster,customer_count,percentage,tenure_months_mean,monthly_revenue_mean,avg_call_minutes_mean,data_usage_gb_mean,sms_count_mean,support_calls_mean,top_package_type
+1,787,98.38,29.49,847.43,458.22,19.83,77.35,2.1,Premium
+2,1,0.12,26.0,1248.53,1029.8,20.01,31.0,8.0,Standard
+3,2,0.25,65.0,2528.45,1498.9,78.83,193.5,5.5,Unlimited
+4,9,1.12,30.78,2565.63,1379.49,74.4,238.56,8.33,Unlimited
+5,1,0.12,66.0,2221.37,1346.0,78.98,130.0,11.0,Unlimited

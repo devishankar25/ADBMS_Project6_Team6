@@ -1,0 +1,124 @@
+ADBMS Project 6 - Telecom Customer Segmentation
+Phase 6: Clustering Comparison Summary (Unsupervised Analysis)
+================================================================
+
+SCOPE AND IMPORTANT RULES
+- Customers analyzed: 800 synthetic telecom customers (no PII).
+- Clustering features (6 standardized numeric features, ddof=0):
+  tenure_months, monthly_revenue, avg_call_minutes, data_usage_gb,
+  sms_count, support_calls.
+- Excluded from distance and SSE calculations: customer_id and package_type.
+- 1-Cluster Baseline SSE (all 800 standardized rows together): 4800.0000.
+- PCA (NumPy SVD) captures 74.0% of variance (PC1: 49.9%, PC2: 24.2%)
+  and is used ONLY for 2D scatter plot visualization.
+- This is an UNSUPERVISED project: no accuracy or confusion matrix is computed,
+  and no ground truth or causation is claimed.
+- All customer profiles below are reported in ORIGINAL units
+  (months, Rs, minutes, GB, SMS count, support call count).
+
+COMPARISON METRICS (K = 5)
+----------------------------------------------------------------
+1. K-Means (Manual NumPy, K-means++):
+   - Clusters: 5 | Total SSE: 1190.9468 (75.19% below baseline)
+   - Cluster size range: min = 12, max = 224
+   - Sizes: 0:220, 1:224, 2:191, 3:153, 4:12
+
+2. Agglomerative (SciPy Single-Link):
+   - Clusters: 5 | Total SSE: 4262.3169 (11.20% below baseline)
+   - Cluster size range: min = 1, max = 787
+   - Sizes: 1:787, 2:1, 3:2, 4:9, 5:1
+
+3. Divisive (Top-Down Bisecting K-Means):
+   - Clusters: 5 | Total SSE: 1228.6766 (74.40% below baseline)
+   - Cluster size range: min = 12, max = 220
+   - Sizes: 0:191, 1:220, 2:216, 3:12, 4:161
+
+1. K-MEANS CLUSTERING
+----------------------------------------------------------------
+How it works:
+  K-Means picks 5 starting centers using K-means++, assigns every customer to
+  the nearest center (Euclidean distance), recomputes each center as the mean
+  of its members, and repeats until assignments stop changing.
+
+Observed result (original units):
+  - Cluster 0: 220 customers (27.50%) | Avg tenure: 15.8 mo | Revenue: Rs 281.40 | Calls: 138.4 min | Data: 3.40 GB | SMS: 29.9 | Support calls: 0.88 | Top package: Basic
+  - Cluster 1: 224 customers (28.00%) | Avg tenure: 26.3 mo | Revenue: Rs 1189.47 | Calls: 392.0 min | Data: 41.16 GB | SMS: 52.1 | Support calls: 1.44 | Top package: Premium
+  - Cluster 2: 191 customers (23.88%) | Avg tenure: 49.7 mo | Revenue: Rs 623.09 | Calls: 795.5 min | Data: 8.47 GB | SMS: 104.9 | Support calls: 1.30 | Top package: Standard
+  - Cluster 3: 153 customers (19.12%) | Avg tenure: 28.5 mo | Revenue: Rs 1443.26 | Calls: 597.8 min | Data: 26.40 GB | SMS: 147.9 | Support calls: 5.86 | Top package: Premium
+  - Cluster 4: 12 customers (1.50%) | Avg tenure: 39.4 mo | Revenue: Rs 2530.75 | Calls: 1396.6 min | Data: 75.52 GB | SMS: 222.0 | Support calls: 8.08 | Top package: Unlimited
+
+Strengths:
+  - Simple, fast, and achieves the lowest SSE (1190.95) among the three methods.
+  - Produces well-balanced major customer segments that are easy to explain
+    to business teams (plus a small 12-customer extreme heavy-usage group).
+Limitations:
+  - Requires choosing K in advance and assumes roughly spherical clusters.
+  - Sensitive to outliers and starting centroids (mitigated with K-means++).
+
+2. AGGLOMERATIVE CLUSTERING (SINGLE-LINK)
+----------------------------------------------------------------
+How it works:
+  Starts with all 800 customers in 800 individual clusters and repeatedly merges
+  the two closest clusters. With method="single", cluster distance is the
+  SHORTEST distance between any single point in one cluster and any point in
+  the other. The dendrogram is then cut into 5 clusters.
+
+Observed result and chaining effect (original units):
+  - Cluster 1: 787 customers (98.38%) | Avg tenure: 29.5 mo | Revenue: Rs 847.43 | Calls: 458.2 min | Data: 19.83 GB | SMS: 77.3 | Support calls: 2.10 | Top package: Premium
+  - Cluster 2: 1 customers (0.12%) | Avg tenure: 26.0 mo | Revenue: Rs 1248.53 | Calls: 1029.8 min | Data: 20.01 GB | SMS: 31.0 | Support calls: 8.00 | Top package: Standard
+  - Cluster 3: 2 customers (0.25%) | Avg tenure: 65.0 mo | Revenue: Rs 2528.45 | Calls: 1498.9 min | Data: 78.83 GB | SMS: 193.5 | Support calls: 5.50 | Top package: Unlimited
+  - Cluster 4: 9 customers (1.12%) | Avg tenure: 30.8 mo | Revenue: Rs 2565.63 | Calls: 1379.5 min | Data: 74.40 GB | SMS: 238.6 | Support calls: 8.33 | Top package: Unlimited
+  - Cluster 5: 1 customers (0.12%) | Avg tenure: 66.0 mo | Revenue: Rs 2221.37 | Calls: 1346.0 min | Data: 78.98 GB | SMS: 130.0 | Support calls: 11.00 | Top package: Unlimited
+
+Strengths:
+  - Builds a full merge hierarchy (dendrogram) and does not need K upfront.
+  - Clearly isolates rare, extreme-usage customers (Clusters 2 to 5 hold only
+    1, 2, 9, and 1 customers).
+Limitations:
+  - Strong chaining effect: bridge points linked 787 of 800 customers (98.38%)
+    into Cluster 1, leaving its SSE very high (4262.32).
+  - Imbalanced segments make it poorly suited for general customer targeting.
+
+3. DIVISIVE HIERARCHICAL CLUSTERING (TOP-DOWN)
+----------------------------------------------------------------
+How it works:
+  Starts with all 800 customers in 1 root cluster (SSE = 4800.00).
+  At each step, it selects the active cluster with the highest SSE and splits
+  it into two subclusters using manual NumPy K-Means (K = 2, seed = 42).
+
+Split log summary:
+  - Split 1: Node 0 (n=800, SSE=4800.00) -> Node 1 (n=627) + Node 2 (n=173) | Total SSE after = 3393.47
+  - Split 2: Node 1 (n=627, SSE=2651.18) -> Node 3 (n=436) + Node 4 (n=191) | Total SSE after = 2380.11
+  - Split 3: Node 3 (n=436, SSE=1339.47) -> Node 5 (n=220) + Node 6 (n=216) | Total SSE after = 1470.04
+  - Split 4: Node 2 (n=173, SSE=742.29) -> Node 7 (n=12) + Node 8 (n=161) | Total SSE after = 1228.68
+
+Observed result (original units):
+  - Cluster 0: 191 customers (23.88%) | Avg tenure: 49.6 mo | Revenue: Rs 631.40 | Calls: 789.8 min | Data: 8.81 GB | SMS: 103.7 | Support calls: 1.29 | Top package: Standard
+  - Cluster 1: 220 customers (27.50%) | Avg tenure: 15.8 mo | Revenue: Rs 281.40 | Calls: 138.4 min | Data: 3.40 GB | SMS: 29.9 | Support calls: 0.88 | Top package: Basic
+  - Cluster 2: 216 customers (27.00%) | Avg tenure: 26.1 mo | Revenue: Rs 1181.51 | Calls: 387.4 min | Data: 41.01 GB | SMS: 51.4 | Support calls: 1.38 | Top package: Premium
+  - Cluster 3: 12 customers (1.50%) | Avg tenure: 39.4 mo | Revenue: Rs 2530.75 | Calls: 1396.6 min | Data: 75.52 GB | SMS: 222.0 | Support calls: 8.08 | Top package: Unlimited
+  - Cluster 4: 161 customers (20.12%) | Avg tenure: 28.8 mo | Revenue: Rs 1431.47 | Calls: 600.5 min | Data: 26.92 GB | SMS: 145.5 | Support calls: 5.73 | Top package: Premium
+
+Strengths:
+  - Produces an interpretable top-down tree showing exactly which large or
+    diverse group was split at each step.
+  - Produces balanced, actionable segments very close to K-Means (SSE = 1228.68).
+Limitations:
+  - Greedy: early splits are permanent and cannot be undone later, which is why
+    its SSE (1228.68) is slightly higher than flat K-Means (1190.95).
+  - Still relies on K-Means (K = 2) inside each split.
+
+WHY SSE ALONE CANNOT DETERMINE THE BEST ALGORITHM
+----------------------------------------------------------------
+- SSE measures how tightly points sit around their cluster mean (centroid).
+  Because K-Means and Divisive explicitly minimize squared distance to means,
+  they naturally score much lower on SSE than Single-Link.
+- Single-Link optimizes nearest-neighbor distance (not centroid distance), so
+  its chaining effect keeps 787 customers in one wide cluster with a very high
+  SSE (4262.32). Even so, Single-Link can still be useful when
+  the goal is spotting isolated outlier customers rather than balanced groups.
+- Adding more clusters (larger K) always lowers SSE—even if extra splits add
+  little business value.
+- Therefore, evaluating clustering requires combining SSE with cluster-size
+  balance, visual inspection (dendrogram/tree/PCA plots), and how clearly the
+  segments make sense in original units (Rs, minutes, GB, months).

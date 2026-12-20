@@ -1,0 +1,5 @@
+split_step,parent_node,parent_size,parent_sse,child_left_node,child_left_size,child_left_sse,child_right_node,child_right_size,child_right_sse,sse_reduction,total_sse_after_split,kmeans_iterations
+1,0,800,4800.0,1,627,2651.1813,2,173,742.293,1406.5257,3393.4743,11
+2,1,627,2651.1813,3,436,1339.4743,4,191,298.3469,1013.3601,2380.1142,5
+3,3,436,1339.4743,5,220,110.512,6,216,318.889,910.0733,1470.0409,4
+4,2,173,742.293,7,12,33.1875,8,161,467.7413,241.3643,1228.6766,2

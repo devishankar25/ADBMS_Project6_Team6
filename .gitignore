@@ -1,0 +1,45 @@
+# Virtual environment and installed packages
+.venv/
+venv/
+env/
+ENV/
+
+# Excluded report files and report-generation script
+report/
+src/create_report.py
+
+# Python cache and compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Environment variables, credentials, and secrets
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.json
+secrets.json
+token.json
+
+# Microsoft Office temporary / lock files
+~$*
+*.tmp
+
+# Editor and IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store
