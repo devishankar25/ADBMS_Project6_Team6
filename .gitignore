@@ -4,9 +4,10 @@ venv/
 env/
 ENV/
 
-# Excluded report files and report-generation script
+# Excluded report files, report-generation script, and local presentation evidence
 report/
 src/create_report.py
+presentation_evidence/
 
 # Python cache and compiled files
 __pycache__/

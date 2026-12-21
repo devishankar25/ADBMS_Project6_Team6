@@ -25,6 +25,7 @@ An end-to-end, reproducible Python study comparing three clustering algorithms�
   - [2. Agglomerative Clustering (Single-Link)](#2-agglomerative-clustering-single-link)
   - [3. Divisive Hierarchical Clustering (Top-Down)](#3-divisive-hierarchical-clustering-top-down)
 - [Algorithm Comparison (K = 5)](#algorithm-comparison-k--5)
+- [K-Means Stability Testing](#k-means-stability-testing)
 - [PCA for 2D Visualization Only](#pca-for-2d-visualization-only)
 - [Practical Applications](#practical-applications)
 - [Repository Structure](#repository-structure)
@@ -178,7 +179,7 @@ In the Windows environment used to develop this project, **Windows Application C
 - **Divisive Clustering (`divisive_clustering.py`):** Implemented directly with `NumPy` using top-down highest-SSE selection and manual `K = 2` K-Means bisection.
 - **PCA Visualization (`compare_clustering.py`):** Implemented directly with `NumPy` SVD (`np.linalg.svd`).
 
-`requirements.txt` contains the full snapshot of the local virtual environment (including `scikit-learn==1.10.0` from initial setup), though the six scripts in `src/` only require `numpy`, `pandas`, `matplotlib`, and `scipy`.
+`requirements.txt` contains the full snapshot of the local virtual environment (including `scikit-learn==1.10.0` from initial setup), though the seven Python scripts in `src/` only require `numpy`, `pandas`, `matplotlib`, and `scipy`.
 
 ---
 
@@ -311,6 +312,46 @@ Verified directly from `outputs/clustering_comparison.csv` and `outputs/clusteri
 
 ---
 
+## K-Means Stability Testing
+
+To test how sensitive manual NumPy K-Means (`K = 5`, K-means++, `max_iter = 300`) is to random starting centroids, a separate stability test was run across **10 distinct random seeds** (`[0, 7, 13, 21, 42, 55, 77, 99, 123, 2026]`) on `data/telecom_customers_scaled.csv` without modifying `src/kmeans_clustering.py` or any original output:
+
+- Script: [src/kmeans_stability_test.py](src/kmeans_stability_test.py)
+- Detailed CSV results: [outputs/kmeans_stability_results.csv](outputs/kmeans_stability_results.csv)
+- Summary report: [outputs/kmeans_stability_summary.txt](outputs/kmeans_stability_summary.txt)
+
+### Evaluation Metrics
+- **SSE comparison:** Measures within-cluster compactness across runs on the exact same 6D standardized features. Higher SSE indicates convergence to a less compact local minimum.
+- **Adjusted Rand Index (ARI):** Implemented manually with NumPy (no `scikit-learn`). Because cluster numbers (`0`–`4`) are arbitrary and can swap between runs, ARI ignores label numbering and measures pairwise agreement between each run and the original `seed = 42` assignments in `outputs/kmeans_assignments.csv`, adjusted for chance (`1.000000` = identical partition up to label renaming). ARI is used here purely as an **unsupervised stability metric**, not as accuracy against ground truth.
+
+### Verified Per-Run Results (`K = 5`, 800 Customers per Run)
+
+| Run | Seed | Iterations | Final SSE | ARI vs. Original | Sorted Cluster Sizes |
+| :---: | :---: | :---: | ---: | ---: | :--- |
+| 1 | 0 | 13 | 1345.8649 | 0.870615 | `97, 128, 163, 192, 220` |
+| 2 | 7 | 5 | 1190.9468 | 1.000000 | `12, 153, 191, 220, 224` |
+| 3 | 13 | 3 | 1190.9468 | 1.000000 | `12, 153, 191, 220, 224` |
+| 4 | 21 | 18 | 1190.9468 | 1.000000 | `12, 153, 191, 220, 224` |
+| 5 | 42 *(baseline)* | 6 | 1190.9468 | 1.000000 | `12, 153, 191, 220, 224` |
+| 6 | 55 | 9 | 1359.1287 | 0.903018 | `90, 102, 164, 220, 224` |
+| 7 | 77 | 7 | 1359.1793 | 0.903119 | `89, 103, 164, 220, 224` |
+| 8 | 99 | 15 | 1325.3181 | 0.943074 | `75, 90, 191, 220, 224` |
+| 9 | 123 | 6 | 1392.7238 | 0.874633 | `106, 114, 164, 192, 224` |
+| 10 | 2026 | 6 | 1190.9468 | 1.000000 | `12, 153, 191, 220, 224` |
+
+### Summary Statistics & Interpretation
+- **SSE minimum:** `1190.9468`
+- **SSE maximum:** `1392.7238` (range: `201.7770`)
+- **Mean SSE:** `1273.6949` (std, `ddof=0`: `84.1927`)
+- **Mean ARI against original (all 10 runs):** `0.949446` (min `0.870615`, max `1.000000`)
+- **Mean ARI against original (9 non-baseline seeds only):** `0.943829`
+- **Exact matching partitions:** **5 out of 10 runs** (`seeds 7, 13, 21, 42, 2026`, including the original `seed = 42` baseline; 4 of 9 non-baseline seeds matched exactly)
+- **Distinct SSE values / size patterns:** **6** each across the 10 runs
+
+**Why different initializations produce different local minima:** K-Means is a greedy iterative algorithm that alternates between assigning points to the nearest centroid and recomputing centroids. Because SSE is non-convex, different K-means++ starting points can guide iterations into different **local minima** where no single move lowers SSE further, even though another partition achieves a lower global SSE. On this dataset, K-Means shows **moderately high—not perfect—stability**: 5 of 10 seeds recovered the low-SSE partition (`1190.9468`, isolating the 12-customer heavy-usage group), while the remaining 5 seeds converged to higher-SSE local minima (`1325.3181` to `1392.7238`) with minimum cluster sizes between `75` and `106`. In practice, this demonstrates why running multiple random starts and choosing the lowest-SSE result is recommended.
+
+---
+
 ## PCA for 2D Visualization Only
 
 All three clustering methods run strictly in the **full 6-dimensional standardized space** (`tenure_months`, `monthly_revenue`, `avg_call_minutes`, `data_usage_gb`, `sms_count`, `support_calls`).
@@ -360,14 +401,17 @@ ADBMS_Project6_Team6/
 │   ├── cluster_size_comparison.png
 │   ├── sse_comparison.png
 │   ├── clustering_comparison.csv
-│   └── clustering_comparison_summary.txt
+│   ├── clustering_comparison_summary.txt
+│   ├── kmeans_stability_results.csv
+│   └── kmeans_stability_summary.txt
 └── src/
     ├── generate_data.py                # Phase 1: Synthetic data generation
     ├── preprocess_data.py              # Phase 2: Quality checks & z-score scaling
     ├── kmeans_clustering.py            # Phase 3: Manual NumPy K-Means + elbow
     ├── agglomerative_clustering.py     # Phase 4: SciPy Single-Link + dendrogram
     ├── divisive_clustering.py          # Phase 5: Top-down bisecting K-Means + tree
-    └── compare_clustering.py           # Phase 6: Comparison, PCA plots & summary
+    ├── compare_clustering.py           # Phase 6: Comparison, PCA plots & summary
+    └── kmeans_stability_test.py        # Stability check: 10-seed K-Means + manual ARI
 ```
 
 *(Local environment files such as `.venv/`, `.vscode/`, Word reports, report-generation scripts, credentials, and temporary files are excluded via `.gitignore`.)*
@@ -378,7 +422,7 @@ ADBMS_Project6_Team6/
 
 ### Python & Library Requirements
 - **Tested Python version:** Python **3.12.10** (compatible with Python 3.12).
-- **Libraries used by the 6 analysis scripts:** `numpy`, `pandas`, `matplotlib`, `scipy`.
+- **Libraries used by the 7 Python scripts:** `numpy`, `pandas`, `matplotlib`, `scipy`.
 - **Full pinned snapshot:** `requirements.txt` (includes all packages present in the original local `.venv`).
 
 ### Step 1: Clone the Repository
@@ -395,7 +439,7 @@ py -3.12 -m venv .venv
 *(If PowerShell blocks script activation, run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once and retry.)*
 
 ### Step 3: Install Dependencies
-Option A — Install the exact packages needed to run the 6 analysis scripts:
+Option A — Install the exact packages needed to run the 7 Python scripts:
 ```powershell
 python -m pip install --upgrade pip
 pip install numpy pandas matplotlib scipy
@@ -418,6 +462,7 @@ python src\kmeans_clustering.py
 python src\agglomerative_clustering.py
 python src\divisive_clustering.py
 python src\compare_clustering.py
+python src\kmeans_stability_test.py
 ```
 
 Each script reads only the outputs of previous phases and writes its own artifacts cleanly into `data/` or `outputs/`.
@@ -434,6 +479,7 @@ Each script reads only the outputs of previous phases and writes its own artifac
 | 4 | `src/agglomerative_clustering.py` | `outputs/agglomerative_assignments.csv`, `outputs/agglomerative_cluster_profiles.csv`, `outputs/agglomerative_dendrogram.png` |
 | 5 | `src/divisive_clustering.py` | `outputs/divisive_assignments.csv`, `outputs/divisive_cluster_profiles.csv`, `outputs/divisive_split_history.csv`, `outputs/divisive_tree.png` |
 | 6 | `src/compare_clustering.py` | `outputs/clustering_comparison.csv`, `outputs/clustering_comparison_summary.txt`, `outputs/kmeans_pca.png`, `outputs/agglomerative_pca.png`, `outputs/divisive_pca.png`, `outputs/cluster_size_comparison.png`, `outputs/sse_comparison.png` |
+| 7 | `src/kmeans_stability_test.py` | `outputs/kmeans_stability_results.csv`, `outputs/kmeans_stability_summary.txt` |
 
 ---
 
@@ -442,14 +488,13 @@ Each script reads only the outputs of previous phases and writes its own artifac
 ### Limitations
 - **Synthetic dataset:** Results demonstrate algorithm behavior on modeled telecom usage, not real-world operator populations.
 - **No ground truth or causation:** Cluster labels reflect geometric similarity only; no supervised accuracy, confusion matrix, or causal claims apply.
-- **No formal stability testing completed:** Runs use a fixed random seed (`seed=42`); multi-seed stability testing, bootstrap resampling, and sensitivity sweeps have not yet been performed.
+- **Initialization sensitivity (not perfect stability):** While a 10-seed K-Means initialization stability test has been completed (see [K-Means Stability Testing](#k-means-stability-testing)), 5 of 10 seeds converged to higher-SSE local minima (`1325.3181` to `1392.7238`). Bootstrap resampling, subsampling stability, and stability testing for the other algorithms have not yet been performed.
 - **Algorithm assumptions:** K-Means assumes roughly spherical clusters and requires `K` in advance; Single-Link suffers from chaining; Divisive top-down splitting is greedy and cannot undo earlier splits.
 - **Limited internal metrics:** Comparison currently relies on SSE, cluster sizes, visual plots, and original-unit profiles; metrics such as Silhouette Score, Davies-Bouldin Index, or Calinski-Harabasz Index are not yet included.
 - **2D PCA information loss:** PCA preserves **74.0%** of total variance in 2D (`26.0%` is not shown in the scatter plots).
 
 ### Future Enhancements
 - Add internal validation indices (Silhouette Score, Davies-Bouldin Index, Calinski-Harabasz Index) implemented in NumPy/SciPy.
-- Evaluate multi-seed **stability testing** (e.g., Adjusted Rand Index across repeated random initializations or subsamples).
 - Compare additional linkage criteria (`complete`, `average`, `ward`) against `single` linkage to illustrate chaining mitigation.
 - Explore density-based clustering (e.g., DBSCAN) for handling noise and non-spherical usage patterns.
 - Extend with an interactive dashboard or SQL/DBMS staging pipeline demonstrating direct database-to-clustering integration.
